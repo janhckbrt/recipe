@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lieblingsrezepte</title>
+<meta name="description" content="Rezepte mit Schritten, Grammverlust-Rechner und Einkaufsliste.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#EEF2EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1513" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rezepte">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one phone-width column. Quiet paper-and-ink surfaces; the only loud element is the
+   weight readout, drawn like the display of a kitchen scale. */
+:root {
+  --bg: #EEF2EE;
+  --surface: #FFFFFF;
+  --ink: #16241F;
+  --muted: #586860;
+  --line: #D3DCD6;
+  --accent: #0C6F5B;
+  --accent-ink: #FFFFFF;
+  --heat: #B8420F;
+  --danger: #A3261D;
+  --display-bg: #14221D;
+  --display-ink: #EAF6F0;
+  --display-num: #8CE6C6;
+  --font-display: "Bricolage Grotesque", "Avenir Next Condensed", "Segoe UI", sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1513;
+    --surface: #18211E;
+    --ink: #E5ECE8;
+    --muted: #94A49C;
+    --line: #2B3833;
+    --accent: #56C9A7;
+    --accent-ink: #06211A;
+    --heat: #FF9259;
+    --danger: #FF8A7E;
+    --display-bg: #080D0B;
+    --display-ink: #DCE8E2;
+    --display-num: #8CE6C6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1513;
+  --surface: #18211E;
+  --ink: #E5ECE8;
+  --muted: #94A49C;
+  --line: #2B3833;
+  --accent: #56C9A7;
+  --accent-ink: #06211A;
+  --heat: #FF9259;
+  --danger: #FF8A7E;
+  --display-bg: #080D0B;
+  --display-ink: #DCE8E2;
+  --display-num: #8CE6C6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.1; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 700; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.shell { max-width: 640px; margin: 0 auto; padding: 0 16px 64px; }
+.top {
+  display: flex; align-items: center; gap: 12px;
+  max-width: 640px; margin: 0 auto; padding: 14px 16px 6px;
+}
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 18px; margin-right: auto; }
+.brand b { color: var(--accent); font-weight: 700; }
+
+.tabs {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--bg);
+  padding: 8px 0 10px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+}
+.tabs button {
+  min-height: 44px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent;
+  font-weight: 600;
+}
+.tabs button[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.stack { display: flex; flex-direction: column; gap: 20px; padding-top: 8px; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.meta { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.btn {
+  min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-weight: 600;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--danger); }
+.btn.ghost { background: transparent; }
+.btn.small { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.link { background: none; border: 0; padding: 10px 0; color: var(--accent); font-weight: 600; text-align: left; }
+.icon {
+  flex: none; width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 18px; line-height: 1;
+}
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.notice {
+  border: 1px solid var(--line); border-left: 4px solid var(--heat);
+  background: var(--surface); border-radius: 10px; padding: 12px 14px; font-size: 14px;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+}
+.notice.calm { border-left-color: var(--accent); }
+
+.cards { display: flex; flex-direction: column; gap: 10px; }
+.card {
+  width: 100%; text-align: left; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 16px; display: flex; flex-direction: column; gap: 4px;
+}
+.card-title { font-family: var(--font-display); font-weight: 700; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
+.tag {
+  align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px;
+}
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper output { font-family: var(--font-display); font-weight: 700; font-size: 24px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+.ing-list li {
+  display: grid; grid-template-columns: 6.5em 1fr; gap: 10px;
+  padding: 7px 0; border-top: 1px solid var(--line);
+}
+.ing-list li:first-child { border-top: 0; }
+.ing-list .amt { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.ing-list .nm { overflow-wrap: anywhere; }
+
+.steps { display: flex; flex-direction: column; gap: 12px; }
+.step-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+.step-no { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.step-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.step-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 14px; font-weight: 600; border-radius: 8px; padding: 3px 9px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chip.heat { color: var(--heat); border-color: currentColor; }
+
+/* Form fields */
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > span:first-child { font-size: 13px; font-weight: 600; color: var(--muted); }
+input, textarea {
+  width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+textarea { min-height: 88px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.75; }
+.unit-wrap { position: relative; display: block; }
+.unit-wrap input { padding-right: 34px; font-variant-numeric: tabular-nums; }
+.unit-wrap i { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-size: 14px; pointer-events: none; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.err { color: var(--danger); font-size: 14px; font-weight: 600; }
+.err:empty { display: none; }
+
+fieldset.step-edit { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.step-edit-head { display: flex; align-items: center; gap: 6px; }
+.step-edit-head h3 { font-size: 18px; margin-right: auto; }
+.ing-edit { display: grid; grid-template-columns: minmax(0, 4.5em) minmax(0, 4.5em) minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
+.ing-edit input { padding-left: 8px; padding-right: 8px; }
+.sub { font-size: 13px; font-weight: 600; color: var(--muted); }
+.footer-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* The scale display */
+.comp { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.comp:first-of-type { border-top: 0; padding-top: 0; }
+.comp-top { display: flex; gap: 8px; align-items: center; }
+.comp-top input { font-weight: 600; }
+.readout {
+  background: var(--display-bg); color: var(--display-ink);
+  border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px;
+}
+.ro-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.ro-big { font-family: var(--font-display); font-weight: 700; font-size: 44px; line-height: 1; color: var(--display-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ro-big small { font-size: 0.5em; font-weight: 500; }
+.ro-big.text { font-size: 26px; }
+.ro-sub, .ro-hint { font-size: 13px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.ro-hint { padding: 6px 0; }
+.readout.large .ro-big { font-size: 64px; }
+
+/* Shopping list */
+input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); }
+.plan-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.plan-row:first-of-type { border-top: 0; }
+.plan-row .nm { flex: 1; min-width: 8em; font-weight: 600; overflow-wrap: anywhere; }
+.check-row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.check-row:first-child { border-top: 0; }
+.check-row label { flex: 1; min-width: 0; min-height: 48px; padding: 6px 0; display: grid; grid-template-columns: 22px 5.5em minmax(0, 1fr); gap: 10px; align-items: center; cursor: pointer; }
+.check-row .amt { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.check-row .nm { overflow-wrap: anywhere; }
+.check-row.done .amt, .check-row.done .nm { text-decoration: line-through; color: var(--muted); }
+
+.foot { color: var(--muted); font-size: 13px; }
+#toast {
+  position: fixed; left: 16px; right: 16px; bottom: 16px; margin: 0 auto; max-width: 420px;
+  background: var(--ink); color: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 600;
+  z-index: 20;
+}
+#toast:empty { display: none; }
+@media (max-width: 380px) {
+  .trio { grid-template-columns: 1fr; }
+  .ro-big { font-size: 38px; }
+  .readout.large .ro-big { font-size: 52px; }
+}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">Lieblings<b>rezepte</b></span></header>
+<div class="shell">
+  <nav class="tabs" aria-label="Bereiche">
+    <button type="button" data-nav="rezepte">Rezepte</button>
+    <button type="button" data-nav="rechner">Rechner</button>
+    <button type="button" data-nav="einkauf">Einkauf</button>
+  </nav>
+  <main id="app"></main>
+</div>
+<datalist id="units"><option value="g"><option value="kg"><option value="ml"><option value="l"><option value="EL"><option value="TL"><option value="Stück"><option value="Prise"><option value="Dose"><option value="Bund"></datalist>
+<input type="file" id="backup-file" accept="application/json,.json" hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const copy = o => JSON.parse(JSON.stringify(o));
+
+/** Reads "1,5" or "1.5" as a number; empty or invalid text is null. */
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const t = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+const fmt = (n, digits = 1) => n == null ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: digits });
+const fmtAmount = n => fmt(n, n >= 100 ? 0 : n >= 10 ? 1 : 2);
+
+/**
+ * Cooking loss. raw/cooked are the weights of the whole batch before and after cooking,
+ * portionRaw is the raw weight one portion should correspond to.
+ * portionCooked = portionRaw × cooked ÷ raw.
+ */
+function cookLoss(raw, cooked, portionRaw) {
+  raw = num(raw); cooked = num(cooked); portionRaw = num(portionRaw);
+  if (!(raw > 0) || !(cooked > 0)) return null;
+  const ratio = cooked / raw;
+  const hasPortion = portionRaw > 0;
+  return {
+    raw, cooked, portionRaw: hasPortion ? portionRaw : null,
+    lossPct: (1 - ratio) * 100,
+    portionCooked: hasPortion ? portionRaw * ratio : null,
+    portions: hasPortion ? raw / portionRaw : null
+  };
+}
+
+/* ---------- state ---------- */
+const S = {
+  view: 'list', id: null, draft: null, servings: null, confirmDel: false, confirmClear: false,
+  free: { raw: '', cooked: '', portion: '' },
+  buy: { name: '', portions: '', per: '' },
+  extra: { amount: '', unit: '', name: '' }
+};
+const emptyShop = () => ({ plan: [], extras: [], checked: {} });
+let shop = emptyShop();
+let shopOk = true;
+const store = { mode: 'loading', pendingLocal: 0 };
+let recipes = [];
+let db = null;
+let localDirty = false;
+let lastView = null;
+
+const EXAMPLE = {
+  id: 'beispiel', example: true, title: 'Hähnchenbrust mit Reis und Brokkoli', portions: '4', note: '',
+  steps: [
+    { id: 'b1', text: 'Reis waschen, mit Wasser und Salz aufkochen und zugedeckt bei kleiner Hitze quellen lassen.', device: 'Topf', temp: '', minutes: '15',
+      ingredients: [{ id: 'b1a', amount: '300', unit: 'g', name: 'Basmatireis' }, { id: 'b1b', amount: '600', unit: 'ml', name: 'Wasser' }, { id: 'b1c', amount: '1', unit: 'TL', name: 'Salz' }] },
+    { id: 'b2', text: 'Hähnchenbrust mit Öl und Paprikapulver einreiben und auf dem Blech garen.', device: 'Ofen, Umluft', temp: '180', minutes: '25',
+      ingredients: [{ id: 'b2a', amount: '1480', unit: 'g', name: 'Hähnchenbrust' }, { id: 'b2b', amount: '2', unit: 'EL', name: 'Olivenöl' }, { id: 'b2c', amount: '2', unit: 'TL', name: 'Paprikapulver' }] },
+    { id: 'b3', text: 'Brokkoli in Röschen teilen und bissfest dämpfen.', device: 'Topf mit Dämpfeinsatz', temp: '', minutes: '6',
+      ingredients: [{ id: 'b3a', amount: '500', unit: 'g', name: 'Brokkoli' }] }
+  ],
+  components: [
+    { id: 'bc1', name: 'Hähnchenbrust', raw: '1480', cooked: '1095', portion: '370' },
+    { id: 'bc2', name: 'Reis', raw: '300', cooked: '840', portion: '75' }
+  ]
+};
+
+const visible = () => recipes.length ? recipes : (store.mode === 'loading' ? [] : [EXAMPLE]);
+const find = id => visible().find(r => r.id === id) || null;
+const baseServings = r => { const n = num(r.portions); return n > 0 ? n : 1; };
+const totalMinutes = r => (r.steps || []).reduce((sum, s) => sum + (num(s.minutes) > 0 ? num(s.minutes) : 0), 0);
+
+/* ---------- storage ---------- */
+const LS_KEY = 'lieblingsrezepte.v1';
+const LS_FREE = 'lieblingsrezepte.rechner.v1';
+function lsRead() { try { const v = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function lsWrite(list) { try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ } }
+try { const f = JSON.parse(localStorage.getItem(LS_FREE) || 'null'); if (f && typeof f === 'object') Object.assign(S.free, f); } catch (e) { /* ignore */ }
+
+const LS_SHOP = 'lieblingsrezepte.einkauf.v1';
+function normalizeShop(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {
+    plan: Array.isArray(o.plan) ? o.plan : [],
+    extras: Array.isArray(o.extras) ? o.extras : [],
+    checked: o.checked && typeof o.checked === 'object' ? o.checked : {}
+  };
+}
+
+function useLocal() {
+  store.mode = 'local';
+  recipes = lsRead();
+  try { shop = normalizeShop(JSON.parse(localStorage.getItem(LS_SHOP) || 'null')); } catch (e) { shop = emptyShop(); }
+  shopOk = true;
+  render();
+}
+
+function initStore() {
+  useLocal();
+  // ask the browser not to evict the recipes when storage runs low
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* not supported */ }
+}
+
+/* ---------- backup ---------- */
+async function exportBackup() {
+  const name = 'lieblingsrezepte-' + new Date().toISOString().slice(0, 10) + '.json';
+  const text = JSON.stringify({ app: 'lieblingsrezepte', version: 1, exportedAt: new Date().toISOString(), recipes, shop }, null, 2);
+  const file = new File([text], name, { type: 'application/json' });
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Lieblingsrezepte Sicherung' }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+async function importBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast('Die Datei ist keine gültige Sicherung.'); return; }
+  const list = data && Array.isArray(data.recipes) ? data.recipes.filter(r => r && r.id && typeof r.title === 'string') : null;
+  if (!list) { toast('In der Datei wurden keine Rezepte gefunden.'); return; }
+  for (const r of list) {
+    delete r.example;
+    const i = recipes.findIndex(x => x.id === r.id);
+    if (i >= 0) recipes[i] = r; else recipes.push(r);
+  }
+  lsWrite(recipes);
+  const empty = !shop.plan.length && !shop.extras.length;
+  if (empty && data.shop) { shop = normalizeShop(data.shop); persistShop(); }
+  toast(list.length + (list.length === 1 ? ' Rezept eingelesen.' : ' Rezepte eingelesen.'));
+  render();
+}
+
+const writeQueue = {};
+function persist(r) {
+  if (store.mode === 'local' || !db) { lsWrite(recipes); localDirty = true; return Promise.resolve(true); }
+  const data = copy(r);
+  writeQueue[r.id] = (writeQueue[r.id] || Promise.resolve()).then(() => db.doc('recipes/' + r.id).set(data)).then(() => true, () => {
+    toast('Speichern hat nicht geklappt. Bitte prüfe die Verbindung und ändere den Eintrag noch einmal.');
+    return false;
+  });
+  return writeQueue[r.id];
+}
+function saveRecipe(r) {
+  delete r.example;
+  r.updatedAt = Date.now();
+  const i = recipes.findIndex(x => x.id === r.id);
+  if (i >= 0) recipes[i] = r; else recipes.push(r);
+  return persist(r);
+}
+function removeRecipe(id) {
+  recipes = recipes.filter(r => r.id !== id);
+  if (store.mode === 'local' || !db) { lsWrite(recipes); localDirty = true; return; }
+  writeQueue[id] = (writeQueue[id] || Promise.resolve()).then(() => db.doc('recipes/' + id).delete()).catch(() => toast('Löschen hat nicht geklappt. Bitte prüfe die Verbindung.'));
+}
+const saveTimers = {};
+function queueSave(r) {
+  if (r.example) return; // the example is only stored once it is edited and saved
+  clearTimeout(saveTimers[r.id]);
+  saveTimers[r.id] = setTimeout(() => { r.updatedAt = Date.now(); persist(r); }, 700);
+}
+
+let shopTimer = null;
+function queueShopSave() { clearTimeout(shopTimer); shopTimer = setTimeout(persistShop, 500); }
+function persistShop() {
+  shop.updatedAt = Date.now();
+  if (store.mode === 'local' || !db) {
+    try { localStorage.setItem(LS_SHOP, JSON.stringify(shop)); } catch (e) { /* storage unavailable */ }
+    localDirty = true;
+    return;
+  }
+  if (!shopOk) { toast('Die Einkaufsliste konnte nicht geladen werden und wird deshalb gerade nicht gespeichert.'); return; }
+  const data = copy(shop);
+  writeQueue['shopping/list'] = (writeQueue['shopping/list'] || Promise.resolve())
+    .then(() => db.doc('shopping/list').set(data))
+    .catch(() => toast('Die Einkaufsliste konnte nicht gespeichert werden. Bitte prüfe die Verbindung.'));
+}
+
+let toastTimer = null;
+function toast(msg) {
+  $('#toast').textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 6000);
+}
+
+/* ---------- views ---------- */
+function readout(raw, cooked, portion) {
+  const res = cookLoss(raw, cooked, portion);
+  if (!res) return '<p class="ro-hint">Gewicht vor und nach dem Garen eintragen.</p>';
+  const change = res.lossPct >= 0 ? 'Grammverlust ' + fmt(res.lossPct) + ' %' : 'Gewichtszunahme ' + fmt(-res.lossPct) + ' %';
+  if (res.portionCooked == null) {
+    return '<p class="ro-big text">' + change + '</p><p class="ro-sub">Rohgewicht einer Portion eintragen, dann steht hier die gegarte Portion.</p>';
+  }
+  return '<p class="ro-label">Portion nach dem Garen</p>' +
+    '<p class="ro-big">' + fmt(res.portionCooked, 0) + '<small> g</small></p>' +
+    '<p class="ro-sub">' + change + ' · reicht für ' + fmt(res.portions) + ' Portionen</p>' +
+    '<p class="ro-sub">' + fmt(res.portionRaw) + ' g × ' + fmt(res.cooked) + ' g ÷ ' + fmt(res.raw) + ' g</p>';
+}
+
+function gramField(id, attr, key, label, value, placeholder) {
+  return '<label class="field"><span>' + label + '</span><span class="unit-wrap">' +
+    '<input id="' + id + '" inputmode="decimal" autocomplete="off" data-' + attr + '="' + key + '" value="' + esc(value) + '" placeholder="' + (placeholder || '') + '"><i>g</i></span></label>';
+}
+
+function storeNotice() {
+  if (store.mode === 'loading') return '<p class="meta">Rezepte werden geladen …</p>';
+  if (store.mode === 'local') return '';
+  return '';
+}
+
+function recipeMeta(r) {
+  const parts = [];
+  const n = (r.steps || []).length;
+  parts.push(n + (n === 1 ? ' Schritt' : ' Schritte'));
+  const t = totalMinutes(r);
+  if (t > 0) parts.push(fmt(t) + ' Min');
+  parts.push(fmt(baseServings(r)) + (baseServings(r) === 1 ? ' Portion' : ' Portionen'));
+  return parts.join(' · ');
+}
+
+function viewList() {
+  const list = visible().slice().sort((a, b) => String(a.title).localeCompare(String(b.title), 'de'));
+  return '<section class="stack">' +
+    '<div class="head"><h1>Rezepte</h1><button type="button" class="btn primary" data-act="new">Neues Rezept</button></div>' +
+    storeNotice() +
+    '<ul class="cards">' + list.map(r =>
+      '<li><button type="button" class="card" data-act="open" data-id="' + esc(r.id) + '">' +
+      (r.example ? '<span class="tag">Beispiel</span>' : '') +
+      '<span class="card-title">' + esc(r.title) + '</span>' +
+      '<span class="meta">' + recipeMeta(r) + '</span></button></li>').join('') + '</ul>' +
+    '<div class="panel"><h2>Sicherung</h2>' +
+    '<p class="meta">Deine Rezepte liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel in „Dateien“ oder in der iCloud.</p>' +
+    '<div class="row"><button type="button" class="btn small" data-act="backup-save">Sicherung speichern</button>' +
+    '<button type="button" class="btn small" data-act="backup-load">Sicherung einlesen</button></div></div>' +
+    '</section>';
+}
+
+function scaled(amount, factor) {
+  const n = num(amount);
+  return n == null ? String(amount ?? '').trim() : fmtAmount(n * factor);
+}
+
+function totals(r, factor) {
+  const map = new Map();
+  for (const s of r.steps || []) for (const ing of s.ingredients || []) {
+    const name = String(ing.name || '').trim();
+    if (!name) continue;
+    const unit = String(ing.unit || '').trim();
+    const key = name.toLowerCase() + '|' + unit.toLowerCase();
+    const n = num(ing.amount);
+    const hit = map.get(key);
+    if (hit) { if (n != null) hit.sum = (hit.sum || 0) + n; }
+    else map.set(key, { name, unit, sum: n, text: String(ing.amount || '').trim() });
+  }
+  return [...map.values()].map(x => ({ name: x.name, amount: ((x.sum != null ? fmtAmount(x.sum * factor) : x.text) + ' ' + x.unit).trim() }));
+}
+
+function ingList(items) {
+  return '<ul class="ing-list">' + items.map(i => '<li><span class="amt">' + esc(i.amount) + '</span><span class="nm">' + esc(i.name) + '</span></li>').join('') + '</ul>';
+}
+
+function compHTML(c) {
+  return '<div class="comp" data-comp="' + esc(c.id) + '">' +
+    '<div class="comp-top"><input id="c-' + esc(c.id) + '-name" data-cf="name" value="' + esc(c.name) + '" placeholder="Bestandteil, z. B. Hähnchen" aria-label="Bestandteil" autocomplete="off">' +
+    '<button type="button" class="icon" data-act="comp-del" data-id="' + esc(c.id) + '" aria-label="Bestandteil entfernen">×</button></div>' +
+    '<div class="trio">' +
+    gramField('c-' + esc(c.id) + '-raw', 'cf', 'raw', 'Vor dem Garen', c.raw) +
+    gramField('c-' + esc(c.id) + '-cooked', 'cf', 'cooked', 'Nach dem Garen', c.cooked) +
+    gramField('c-' + esc(c.id) + '-portion', 'cf', 'portion', 'Portion roh', c.portion, '370') +
+    '</div><div class="readout" id="c-' + esc(c.id) + '-out">' + readout(c.raw, c.cooked, c.portion) + '</div></div>';
+}
+
+function viewDetail(r) {
+  const base = baseServings(r);
+  const servings = S.servings > 0 ? S.servings : base;
+  const factor = servings / base;
+  const all = totals(r, factor);
+  const comps = r.components || [];
+  return '<section class="stack">' +
+    '<button type="button" class="link" data-act="back">← Alle Rezepte</button>' +
+    '<div class="head"><div>' + (r.example ? '<span class="tag">Beispiel</span>' : '') + '<h1>' + esc(r.title) + '</h1><p class="meta">' + recipeMeta(r) + '</p></div>' +
+    '<button type="button" class="btn" data-act="edit">Bearbeiten</button></div>' +
+    (r.example ? '<div class="notice calm">Das ist ein Beispielrezept. Es wird erst gespeichert, wenn du es bearbeitest und speicherst.</div>' : '') +
+    (r.note ? '<p class="step-text">' + esc(r.note) + '</p>' : '') +
+    '<div class="panel"><div class="head"><h2>Zutaten</h2><div class="stepper">' +
+    '<button type="button" class="icon" data-act="serv-minus" aria-label="Eine Portion weniger">−</button>' +
+    '<output aria-live="polite">' + fmt(servings) + '</output>' +
+    '<button type="button" class="icon" data-act="serv-plus" aria-label="Eine Portion mehr">+</button>' +
+    '<span class="meta">' + (servings === 1 ? 'Portion' : 'Portionen') + '</span></div></div>' +
+    (all.length ? ingList(all) : '<p class="meta">Noch keine Zutaten eingetragen.</p>') +
+    (factor !== 1 ? '<p class="meta">Umgerechnet von ' + fmt(base) + ' auf ' + fmt(servings) + ' Portionen.</p>' : '') + '</div>' +
+    '<h2>Schritte</h2>' +
+    ((r.steps || []).length ? '<ol class="steps">' + r.steps.map((s, i) => {
+      const chips = [];
+      if (String(s.device || '').trim()) chips.push('<span class="chip">' + esc(s.device) + '</span>');
+      if (num(s.temp) != null) chips.push('<span class="chip heat">' + fmt(num(s.temp)) + ' °C</span>');
+      if (num(s.minutes) != null) chips.push('<span class="chip">' + fmt(num(s.minutes)) + ' Min</span>');
+      const ings = (s.ingredients || []).filter(x => String(x.name || '').trim())
+        .map(x => ({ name: x.name, amount: (scaled(x.amount, factor) + ' ' + String(x.unit || '').trim()).trim() }));
+      return '<li class="step-card"><span class="step-no" aria-hidden="true">' + (i + 1) + '</span><div class="step-body">' +
+        (chips.length ? '<div class="chips">' + chips.join('') + '</div>' : '') +
+        (String(s.text || '').trim() ? '<p class="step-text">' + esc(s.text) + '</p>' : '') +
+        (ings.length ? ingList(ings) : '') + '</div></li>';
+    }).join('') + '</ol>' : '<p class="meta">Noch keine Schritte eingetragen.</p>') +
+    '<div class="panel"><h2>Grammverlust</h2>' +
+    '<p class="meta">Wiege jeden Bestandteil vor und nach dem Garen. Die Anzeige rechnet aus, wie viel Gegartes einer roh gewogenen Portion entspricht.</p>' +
+    comps.map(compHTML).join('') +
+    '<button type="button" class="btn ghost" data-act="comp-add">Bestandteil hinzufügen</button></div>' +
+    '</section>';
+}
+
+function stepEditHTML(s, i, count) {
+  const sid = esc(s.id);
+  return '<fieldset class="step-edit" data-step="' + sid + '">' +
+    '<div class="step-edit-head"><h3>Schritt ' + (i + 1) + '</h3>' +
+    '<button type="button" class="icon" data-act="step-up" data-id="' + sid + '" aria-label="Schritt nach oben"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+    '<button type="button" class="icon" data-act="step-down" data-id="' + sid + '" aria-label="Schritt nach unten"' + (i === count - 1 ? ' disabled' : '') + '>↓</button>' +
+    '<button type="button" class="icon" data-act="step-del" data-id="' + sid + '" aria-label="Schritt entfernen">×</button></div>' +
+    '<label class="field"><span>Was ist zu tun?</span><textarea id="s-' + sid + '-text" data-sf="text">' + esc(s.text) + '</textarea></label>' +
+    '<label class="field"><span>Gerät</span><input id="s-' + sid + '-device" data-sf="device" value="' + esc(s.device) + '" placeholder="z. B. Ofen, Topf, Pfanne" autocomplete="off"></label>' +
+    '<div class="trio" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
+    '<label class="field"><span>Temperatur</span><span class="unit-wrap"><input id="s-' + sid + '-temp" inputmode="decimal" data-sf="temp" value="' + esc(s.temp) + '" autocomplete="off"><i>°C</i></span></label>' +
+    '<label class="field"><span>Zeit</span><span class="unit-wrap"><input id="s-' + sid + '-minutes" inputmode="decimal" data-sf="minutes" value="' + esc(s.minutes) + '" autocomplete="off"><i>Min</i></span></label></div>' +
+    '<p class="sub">Zutaten für diesen Schritt</p>' +
+    (s.ingredients || []).map(g => {
+      const gid = esc(g.id);
+      return '<div class="ing-edit" data-ing="' + gid + '">' +
+        '<input id="i-' + gid + '-amount" inputmode="decimal" data-if="amount" value="' + esc(g.amount) + '" placeholder="Menge" aria-label="Menge" autocomplete="off">' +
+        '<input id="i-' + gid + '-unit" data-if="unit" value="' + esc(g.unit) + '" placeholder="Einheit" aria-label="Einheit" list="units" autocomplete="off" autocapitalize="off">' +
+        '<input id="i-' + gid + '-name" data-if="name" value="' + esc(g.name) + '" placeholder="Zutat" aria-label="Zutat" autocomplete="off">' +
+        '<button type="button" class="icon" data-act="ing-del" data-id="' + gid + '" aria-label="Zutat entfernen">×</button></div>';
+    }).join('') +
+    '<button type="button" class="btn ghost small" data-act="ing-add" data-id="' + sid + '">Zutat hinzufügen</button>' +
+    '</fieldset>';
+}
+
+function viewEdit() {
+  const d = S.draft;
+  const existing = recipes.some(r => r.id === d.id);
+  return '<section class="stack">' +
+    '<h1>' + (existing ? 'Rezept bearbeiten' : 'Neues Rezept') + '</h1>' +
+    '<label class="field"><span>Name</span><input id="f-title" data-f="title" value="' + esc(d.title) + '" autocomplete="off"></label>' +
+    '<p class="err" id="f-title-err"></p>' +
+    '<label class="field"><span>Ergibt wie viele Portionen?</span><input id="f-portions" inputmode="decimal" data-f="portions" value="' + esc(d.portions) + '" autocomplete="off"></label>' +
+    '<label class="field"><span>Notiz</span><textarea id="f-note" data-f="note" placeholder="z. B. woher das Rezept stammt">' + esc(d.note) + '</textarea></label>' +
+    '<h2>Schritte</h2>' +
+    d.steps.map((s, i) => stepEditHTML(s, i, d.steps.length)).join('') +
+    '<button type="button" class="btn" data-act="step-add">Schritt hinzufügen</button>' +
+    '<div class="footer-bar"><button type="button" class="btn primary" data-act="save">Rezept speichern</button>' +
+    '<button type="button" class="btn" data-act="cancel">Abbrechen</button></div>' +
+    (existing ? (S.confirmDel
+      ? '<div class="notice">Dieses Rezept endgültig löschen?<div class="row"><button type="button" class="btn small danger" data-act="del-yes">Ja, löschen</button><button type="button" class="btn small" data-act="del-no">Nein, behalten</button></div></div>'
+      : '<button type="button" class="link" style="color:var(--danger)" data-act="del-ask">Rezept löschen</button>') : '') +
+    '</section>';
+}
+
+function viewCalc() {
+  const f = S.free;
+  return '<section class="stack">' +
+    '<h1>Grammverlust-Rechner</h1>' +
+    '<p class="meta">Trag ein, wie schwer alles zusammen vor und nach dem Garen war. Darunter steht, wie viel Gegartes du für eine Portion nimmst, die roh ein bestimmtes Gewicht hatte.</p>' +
+    '<div class="panel">' +
+    gramField('free-raw', 'free', 'raw', 'Gewicht vor dem Garen', f.raw, '1480') +
+    gramField('free-cooked', 'free', 'cooked', 'Gewicht nach dem Garen', f.cooked, '1095') +
+    gramField('free-portion', 'free', 'portion', 'Rohgewicht einer Portion', f.portion, '370') +
+    '<div class="readout large" id="free-out">' + readout(f.raw, f.cooked, f.portion) + '</div>' +
+    '<button type="button" class="btn ghost" data-act="free-clear">Felder leeren</button></div>' +
+    '<p class="foot">In jedem Rezept gibt es denselben Rechner noch einmal. Dort merkt er sich die Gewichte für jeden Bestandteil.</p>' +
+    '</section>';
+}
+
+/* Shopping list: ingredient amounts in a recipe are raw weights, so scaling them is all it takes. */
+function shopItems() {
+  const map = new Map();
+  for (const p of shop.plan) {
+    const r = find(p.recipeId);
+    if (!r) continue;
+    const factor = (p.servings > 0 ? p.servings : baseServings(r)) / baseServings(r);
+    for (const s of r.steps || []) for (const g of s.ingredients || []) {
+      const name = String(g.name || '').trim();
+      if (!name) continue;
+      const unit = String(g.unit || '').trim();
+      const key = name.toLowerCase() + '|' + unit.toLowerCase();
+      const n = num(g.amount);
+      let hit = map.get(key);
+      if (!hit) { hit = { key, name, unit, sum: null, text: String(g.amount || '').trim() }; map.set(key, hit); }
+      if (n != null) hit.sum = (hit.sum || 0) + n * factor;
+    }
+  }
+  return [...map.values()]
+    .map(x => ({ key: x.key, name: x.name, amount: ((x.sum != null ? fmtAmount(x.sum) : x.text) + ' ' + x.unit).trim() }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/** How much to buy: portions × raw weight of one portion. */
+function buyAmount(portions, per) {
+  portions = num(portions); per = num(per);
+  return portions > 0 && per > 0 ? portions * per : null;
+}
+function buyReadout() {
+  const g = buyAmount(S.buy.portions, S.buy.per);
+  if (g == null) return '<p class="ro-hint">Portionen und Rohgewicht einer Portion eintragen.</p>';
+  return '<p class="ro-label">Einkaufen</p><p class="ro-big">' + fmt(g, 0) + '<small> g</small></p>' +
+    '<p class="ro-sub">' + fmt(num(S.buy.portions)) + ' Portionen × ' + fmt(num(S.buy.per)) + ' g roh' + (g >= 1000 ? ' · ' + fmt(g / 1000, 2) + ' kg' : '') + '</p>';
+}
+
+function viewShop() {
+  if (store.mode === 'loading') return '<section class="stack"><h1>Einkaufsliste</h1><p class="meta">Einkaufsliste wird geladen …</p></section>';
+  const planned = shop.plan.map(p => ({ p, r: find(p.recipeId) })).filter(x => x.r);
+  const open = visible().filter(r => !shop.plan.some(p => p.recipeId === r.id)).sort((a, b) => String(a.title).localeCompare(String(b.title), 'de'));
+  const rows = shopItems().concat(shop.extras.map(x => {
+    const n = num(x.amount);
+    return { key: 'x:' + x.id, extraId: x.id, name: x.name, amount: ((n != null ? fmtAmount(n) : String(x.amount || '')) + ' ' + String(x.unit || '')).trim() };
+  }));
+  const anyChecked = rows.some(i => shop.checked[i.key]);
+  return '<section class="stack">' +
+    '<h1>Einkaufsliste</h1>' +
+    '<div class="panel"><h2>Was kochst du?</h2>' +
+    planned.map(x => {
+      const n = x.p.servings > 0 ? x.p.servings : baseServings(x.r);
+      const id = esc(x.r.id);
+      return '<div class="plan-row"><span class="nm">' + esc(x.r.title) + '</span><div class="stepper">' +
+        '<button type="button" class="icon" data-act="plan-minus" data-id="' + id + '" aria-label="Eine Portion weniger">−</button>' +
+        '<output>' + fmt(n) + '</output>' +
+        '<button type="button" class="icon" data-act="plan-plus" data-id="' + id + '" aria-label="Eine Portion mehr">+</button>' +
+        '<span class="meta">' + (n === 1 ? 'Portion' : 'Portionen') + '</span></div>' +
+        '<button type="button" class="icon" data-act="plan-del" data-id="' + id + '" aria-label="Rezept von der Einkaufsliste nehmen">×</button></div>';
+    }).join('') +
+    (open.length ? '<p class="sub">' + (planned.length ? 'Weiteres Rezept dazunehmen' : 'Rezept antippen, um seine Zutaten auf die Liste zu setzen') + '</p><div class="row">' +
+      open.map(r => '<button type="button" class="btn small ghost" data-act="plan-add" data-id="' + esc(r.id) + '">+ ' + esc(r.title) + '</button>').join('') + '</div>' : '') +
+    '</div>' +
+    '<div class="panel"><h2>Liste</h2>' +
+    (rows.length ? '<ul>' + rows.map((i, n) =>
+      '<li class="check-row' + (shop.checked[i.key] ? ' done' : '') + '"><label><input type="checkbox" id="chk-' + n + '" data-check="' + esc(i.key) + '"' + (shop.checked[i.key] ? ' checked' : '') + '>' +
+      '<span class="amt">' + esc(i.amount) + '</span><span class="nm">' + esc(i.name) + '</span></label>' +
+      (i.extraId ? '<button type="button" class="icon" data-act="extra-del" data-id="' + esc(i.extraId) + '" aria-label="Eintrag entfernen">×</button>' : '') + '</li>').join('') + '</ul>'
+      : '<p class="meta">Noch nichts auf der Liste. Wähle oben ein Rezept oder trag unten etwas ein.</p>') +
+    '<p class="sub">Eigener Eintrag</p>' +
+    '<div class="ing-edit">' +
+    '<input id="x-amount" inputmode="decimal" data-extra="amount" value="' + esc(S.extra.amount) + '" placeholder="Menge" aria-label="Menge" autocomplete="off">' +
+    '<input id="x-unit" data-extra="unit" value="' + esc(S.extra.unit) + '" placeholder="Einheit" aria-label="Einheit" list="units" autocomplete="off" autocapitalize="off">' +
+    '<input id="x-name" data-extra="name" value="' + esc(S.extra.name) + '" placeholder="z. B. Küchenrolle" aria-label="Eintrag" autocomplete="off">' +
+    '<button type="button" class="icon" data-act="extra-add" aria-label="Eintrag auf die Liste setzen">+</button></div>' +
+    '<p class="err" id="x-err"></p>' +
+    (rows.length || planned.length ? (S.confirmClear
+      ? '<div class="notice">Die ganze Einkaufsliste leeren?<div class="row"><button type="button" class="btn small danger" data-act="shop-clear-yes">Ja, leeren</button><button type="button" class="btn small" data-act="shop-clear-no">Nein, behalten</button></div></div>'
+      : '<div class="row">' + (anyChecked ? '<button type="button" class="btn small" data-act="shop-uncheck">Haken entfernen</button>' : '') +
+        '<button type="button" class="btn small danger" data-act="shop-clear-ask">Liste leeren</button></div>') : '') +
+    '</div>' +
+    '<div class="panel"><h2>Mengenrechner</h2>' +
+    '<p class="meta">Wie viel musst du roh einkaufen? Portionen mal Rohgewicht einer Portion.</p>' +
+    '<label class="field"><span>Was kaufst du ein?</span><input id="buy-name" data-buy="name" value="' + esc(S.buy.name) + '" placeholder="z. B. Hähnchenbrust" autocomplete="off"></label>' +
+    '<div class="trio" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
+    '<label class="field"><span>Portionen</span><input id="buy-portions" inputmode="decimal" data-buy="portions" value="' + esc(S.buy.portions) + '" placeholder="6" autocomplete="off"></label>' +
+    gramField('buy-per', 'buy', 'per', 'Rohgewicht je Portion', S.buy.per, '370') + '</div>' +
+    '<div class="readout" id="buy-out">' + buyReadout() + '</div>' +
+    '<p class="err" id="buy-err"></p>' +
+    '<button type="button" class="btn primary" data-act="buy-add">Auf die Liste setzen</button></div>' +
+    '</section>';
+}
+
+const tabOf = v => v === 'calc' ? 'rechner' : v === 'shop' ? 'einkauf' : 'rezepte';
+const viewOf = t => t === 'rechner' ? 'calc' : t === 'einkauf' ? 'shop' : (S.draft ? 'edit' : 'list');
+
+function render(focusId) {
+  let html;
+  if (S.view === 'calc') html = viewCalc();
+  else if (S.view === 'shop') html = viewShop();
+  else if (S.view === 'edit' && S.draft) html = viewEdit();
+  else if (S.view === 'detail' && find(S.id)) html = viewDetail(find(S.id));
+  else if (S.view === 'detail' && store.mode === 'loading') html = '<p class="meta">Rezept wird geladen …</p>';
+  else { S.view = 'list'; html = viewList(); }
+  $('#app').innerHTML = html;
+  document.querySelectorAll('[data-nav]').forEach(b => {
+    const on = b.dataset.nav === tabOf(S.view);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (lastView !== S.view) { lastView = S.view; window.scrollTo(0, 0); }
+  if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+}
+
+/* ---------- actions ---------- */
+const blankStep = () => ({ id: uid(), text: '', device: '', temp: '', minutes: '', ingredients: [{ id: uid(), amount: '', unit: '', name: '' }] });
+const blankRecipe = () => ({ id: uid(), title: '', portions: '4', note: '', steps: [blankStep()], components: [] });
+
+function cleanDraft(d) {
+  const text = v => String(v ?? '').trim();
+  return {
+    id: d.id, title: text(d.title), portions: text(d.portions) || '1', note: text(d.note),
+    steps: d.steps.map(s => ({
+      id: s.id, text: text(s.text), device: text(s.device), temp: text(s.temp), minutes: text(s.minutes),
+      ingredients: (s.ingredients || []).map(g => ({ id: g.id, amount: text(g.amount), unit: text(g.unit), name: text(g.name) })).filter(g => g.name || g.amount)
+    })).filter(s => s.text || s.device || s.temp || s.minutes || s.ingredients.length),
+    components: d.components || []
+  };
+}
+
+function setHash(name) { try { if (location.hash !== '#' + name) location.hash = name; } catch (e) { /* hash not available */ } }
+
+const actions = {
+  new() { S.draft = blankRecipe(); S.confirmDel = false; S.view = 'edit'; render('f-title'); },
+  open(el) { const r = find(el.dataset.id); if (!r) return; S.id = r.id; S.servings = baseServings(r); S.view = 'detail'; render(); },
+  back() { S.view = 'list'; render(); },
+  edit() {
+    const r = find(S.id); if (!r) return;
+    S.draft = copy(r);
+    if (r.example) { S.draft.id = uid(); delete S.draft.example; }
+    S.confirmDel = false; S.view = 'edit'; render();
+  },
+  'serv-minus'() { const r = find(S.id); if (!r) return; S.servings = Math.max(1, (S.servings || baseServings(r)) - 1); render(); },
+  'serv-plus'() { const r = find(S.id); if (!r) return; S.servings = (S.servings || baseServings(r)) + 1; render(); },
+  'comp-add'() {
+    const r = find(S.id); if (!r) return;
+    const c = { id: uid(), name: '', raw: '', cooked: '', portion: '' };
+    (r.components = r.components || []).push(c);
+    render('c-' + c.id + '-name');
+  },
+  'comp-del'(el) { const r = find(S.id); if (!r) return; r.components = (r.components || []).filter(c => c.id !== el.dataset.id); queueSave(r); render(); },
+  'step-add'() { const s = blankStep(); S.draft.steps.push(s); render('s-' + s.id + '-text'); },
+  'step-del'(el) { S.draft.steps = S.draft.steps.filter(s => s.id !== el.dataset.id); render(); },
+  'step-up'(el) { moveStep(el.dataset.id, -1); },
+  'step-down'(el) { moveStep(el.dataset.id, 1); },
+  'ing-add'(el) {
+    const s = S.draft.steps.find(x => x.id === el.dataset.id); if (!s) return;
+    const g = { id: uid(), amount: '', unit: '', name: '' };
+    (s.ingredients = s.ingredients || []).push(g);
+    render('i-' + g.id + '-amount');
+  },
+  'ing-del'(el) { for (const s of S.draft.steps) s.ingredients = (s.ingredients || []).filter(g => g.id !== el.dataset.id); render(); },
+  save() {
+    const r = cleanDraft(S.draft);
+    if (!r.title) {
+      $('#f-title-err').textContent = 'Bitte gib dem Rezept einen Namen.';
+      $('#f-title').focus();
+      return;
+    }
+    saveRecipe(r);
+    S.draft = null; S.id = r.id; S.servings = baseServings(r); S.view = 'detail'; render();
+  },
+  cancel() { S.draft = null; S.confirmDel = false; S.view = find(S.id) ? 'detail' : 'list'; render(); },
+  'del-ask'() { S.confirmDel = true; render(); },
+  'del-no'() { S.confirmDel = false; render(); },
+  'del-yes'() { const id = S.draft.id; S.draft = null; S.confirmDel = false; removeRecipe(id); S.id = null; S.view = 'list'; render(); },
+  'plan-add'(el) {
+    const r = find(el.dataset.id); if (!r) return;
+    shop.plan.push({ recipeId: r.id, servings: baseServings(r) });
+    queueShopSave(); render();
+  },
+  'plan-minus'(el) { planStep(el.dataset.id, -1); },
+  'plan-plus'(el) { planStep(el.dataset.id, 1); },
+  'plan-del'(el) { shop.plan = shop.plan.filter(p => p.recipeId !== el.dataset.id); queueShopSave(); render(); },
+  'extra-add'() {
+    const name = S.extra.name.trim();
+    if (!name) { $('#x-err').textContent = 'Bitte trag ein, was auf die Liste soll.'; $('#x-name').focus(); return; }
+    shop.extras.push({ id: uid(), amount: S.extra.amount.trim(), unit: S.extra.unit.trim(), name });
+    S.extra = { amount: '', unit: '', name: '' };
+    queueShopSave(); render('x-amount');
+  },
+  'extra-del'(el) {
+    shop.extras = shop.extras.filter(x => x.id !== el.dataset.id);
+    delete shop.checked['x:' + el.dataset.id];
+    queueShopSave(); render();
+  },
+  'buy-add'() {
+    const g = buyAmount(S.buy.portions, S.buy.per), name = S.buy.name.trim();
+    if (g == null) { $('#buy-err').textContent = 'Bitte trag Portionen und das Rohgewicht einer Portion ein.'; $('#buy-portions').focus(); return; }
+    if (!name) { $('#buy-err').textContent = 'Bitte trag ein, was du einkaufst.'; $('#buy-name').focus(); return; }
+    shop.extras.push({ id: uid(), amount: String(Math.round(g)), unit: 'g', name });
+    S.buy = { name: '', portions: '', per: '' };
+    queueShopSave(); render();
+  },
+  'shop-uncheck'() { shop.checked = {}; queueShopSave(); render(); },
+  'shop-clear-ask'() { S.confirmClear = true; render(); },
+  'shop-clear-no'() { S.confirmClear = false; render(); },
+  'shop-clear-yes'() { shop = emptyShop(); S.confirmClear = false; queueShopSave(); render(); },
+  'backup-save'() { exportBackup(); },
+  'backup-load'() { $('#backup-file').click(); },
+  'free-clear'() { S.free = { raw: '', cooked: '', portion: '' }; saveFree(); render('free-raw'); },
+  async 'import-local'() {
+    const local = lsRead();
+    for (const r of local) { if (r && r.id && !recipes.some(x => x.id === r.id)) { recipes.push(r); await persist(r); } }
+    lsWrite([]); store.pendingLocal = 0; render();
+  }
+};
+
+function moveStep(id, dir) {
+  const list = S.draft.steps, i = list.findIndex(s => s.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  render();
+}
+function planStep(id, dir) {
+  const p = shop.plan.find(x => x.recipeId === id), r = find(id);
+  if (!p || !r) return;
+  p.servings = Math.max(1, (p.servings > 0 ? p.servings : baseServings(r)) + dir);
+  queueShopSave(); render();
+}
+function saveFree() { try { localStorage.setItem(LS_FREE, JSON.stringify(S.free)); } catch (e) { /* storage unavailable */ } }
+
+document.addEventListener('click', e => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) {
+    S.view = viewOf(nav.dataset.nav);
+    S.confirmClear = false;
+    setHash(nav.dataset.nav);
+    render();
+    return;
+  }
+  const el = e.target.closest('[data-act]');
+  if (el && actions[el.dataset.act]) actions[el.dataset.act](el);
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'backup-file') { if (t.files && t.files[0]) importBackup(t.files[0]); t.value = ''; return; }
+  if (!t.dataset.check) return;
+  if (t.checked) shop.checked[t.dataset.check] = true; else delete shop.checked[t.dataset.check];
+  queueShopSave();
+  render(t.id);
+});
+
+document.addEventListener('input', e => {
+  const t = e.target, v = t.value;
+  if (t.dataset.check) return;
+  if (t.dataset.buy) {
+    S.buy[t.dataset.buy] = v;
+    $('#buy-out').innerHTML = buyReadout();
+    $('#buy-err').textContent = '';
+    return;
+  }
+  if (t.dataset.extra) { S.extra[t.dataset.extra] = v; $('#x-err').textContent = ''; return; }
+  if (t.dataset.free) {
+    S.free[t.dataset.free] = v;
+    $('#free-out').innerHTML = readout(S.free.raw, S.free.cooked, S.free.portion);
+    saveFree();
+    return;
+  }
+  if (t.dataset.cf) {
+    const r = find(S.id), box = t.closest('[data-comp]');
+    const c = r && box ? (r.components || []).find(x => x.id === box.dataset.comp) : null;
+    if (!c) return;
+    c[t.dataset.cf] = v;
+    document.getElementById('c-' + c.id + '-out').innerHTML = readout(c.raw, c.cooked, c.portion);
+    queueSave(r);
+    return;
+  }
+  if (!S.draft) return;
+  if (t.dataset.f) {
+    S.draft[t.dataset.f] = v;
+    if (t.dataset.f === 'title') $('#f-title-err').textContent = '';
+    return;
+  }
+  const stepEl = t.closest('[data-step]');
+  const s = stepEl ? S.draft.steps.find(x => x.id === stepEl.dataset.step) : null;
+  if (!s) return;
+  if (t.dataset.sf) { s[t.dataset.sf] = v; return; }
+  if (t.dataset.if) {
+    const row = t.closest('[data-ing]');
+    const g = row ? (s.ingredients || []).find(x => x.id === row.dataset.ing) : null;
+    if (g) g[t.dataset.if] = v;
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  const tab = location.hash.slice(1);
+  if (['rezepte', 'rechner', 'einkauf'].includes(tab) && tab !== tabOf(S.view)) { S.view = viewOf(tab); render(); }
+});
+
+/* ---------- boot ---------- */
+function start(d) {
+  d = d || {};
+  if (d.free) Object.assign(S.free, d.free);
+  if (d.draft) S.draft = d.draft;
+  if (d.id) S.id = d.id;
+  if (d.servings) S.servings = d.servings;
+  if (d.buy) Object.assign(S.buy, d.buy);
+  if (d.extra) Object.assign(S.extra, d.extra);
+  if (d.view) S.view = d.view;
+  if (location.hash === '#rechner') S.view = 'calc';
+  if (location.hash === '#einkauf') S.view = 'shop';
+  render();
+  initStore();
+}
+start({});
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
